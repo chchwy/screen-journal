@@ -202,6 +202,31 @@ QVector<ScreenshotMetadata> MetadataDB::searchByTitle(
     return results;
 }
 
+QVector<QString> MetadataDB::getFilePathsOlderThan(qint64 olderThanTimestamp) {
+    QVector<QString> filePaths;
+
+    const char* sql = "SELECT file_path FROM screenshots WHERE timestamp < ?;";
+    sqlite3_stmt* stmt = nullptr;
+
+    int rc = sqlite3_prepare_v2(mDatabase, sql, -1, &stmt, nullptr);
+    if (rc != SQLITE_OK) {
+        qWarning() << "Failed to prepare statement:" << sqlite3_errmsg(mDatabase);
+        return filePaths;
+    }
+
+    sqlite3_bind_int64(stmt, 1, olderThanTimestamp);
+
+    while (sqlite3_step(stmt) == SQLITE_ROW) {
+        const auto* filePath = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 0));
+        if (filePath) {
+            filePaths.append(QString::fromUtf8(filePath));
+        }
+    }
+
+    sqlite3_finalize(stmt);
+    return filePaths;
+}
+
 int MetadataDB::deleteOlderThan(qint64 olderThanTimestamp) {
     const char* sql = "DELETE FROM screenshots WHERE timestamp < ?;";
     sqlite3_stmt* stmt = nullptr;

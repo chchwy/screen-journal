@@ -4,6 +4,7 @@
 #include <QDir>
 #include <QDateTime>
 #include <QDebug>
+#include <QFile>
 #include <QFileInfo>
 
 StorageManager::StorageManager()
@@ -110,15 +111,29 @@ QVector<ScreenshotMetadata> StorageManager::searchByWindowTitle(
 }
 
 int StorageManager::deleteOlderThan(int ageInDays) {
+    if (ageInDays <= 0) {
+        qWarning() << "Invalid retention window:" << ageInDays;
+        return 0;
+    }
+
     qint64 now = QDateTime::currentSecsSinceEpoch();
     qint64 cutoffTime = now - (ageInDays * 86400);
+
+    const QVector<QString> filePaths = mDatabase->getFilePathsOlderThan(cutoffTime);
+    int deletedFiles = 0;
+    for (const QString& filePath : filePaths) {
+        if (QFile::remove(filePath)) {
+            ++deletedFiles;
+        }
+    }
 
     // Delete from database
     int deleted = mDatabase->deleteOlderThan(cutoffTime);
 
-    // TODO: Also delete orphaned files from filesystem
-    // This could be done by scanning the captures directory and removing
-    // files that don't have corresponding database entries
+    if (deleted > 0 || deletedFiles > 0) {
+        qDebug() << "Retention cleanup removed" << deleted << "records and"
+                 << deletedFiles << "files older than" << ageInDays << "days";
+    }
 
     return deleted;
 }

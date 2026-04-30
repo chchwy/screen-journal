@@ -65,6 +65,8 @@ bool MainWindow::initialize() {
         return false;
     }
 
+    mStorageManager->deleteOlderThan(mConfig->getRetentionDays());
+
     QString autoStartError;
     if (!AutoStart::apply(mConfig->getAutoStartEnabled(), QCoreApplication::applicationFilePath(), &autoStartError)) {
         qWarning() << "Failed to apply auto-start on startup:" << autoStartError;
@@ -255,6 +257,8 @@ void MainWindow::showSettingsDialog() {
     mConfig->setStoragePath(storageEdit->text());
     mConfig->sync();
 
+    mStorageManager->deleteOlderThan(mConfig->getRetentionDays());
+
     if (mCaptureWorker) mCaptureWorker->setInterval(mConfig->getCaptureIntervalMs());
     ui->statusLabel->setText("Settings saved");
 }
@@ -304,6 +308,8 @@ void MainWindow::onSpeedChanged(int) {
 }
 
 void MainWindow::onScreenshotCaptured(qint64 timestamp, const QString&) {
+    mStorageManager->deleteOlderThan(mConfig->getRetentionDays());
+
     QDateTime dt = QDateTime::fromSecsSinceEpoch(timestamp);
     if (mCurrentDate == dt.date()) {
         mAllScreenshots = mStorageManager->getScreenshotsForDate(

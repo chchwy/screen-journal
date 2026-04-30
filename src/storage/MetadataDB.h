@@ -66,6 +66,13 @@ public:
         qint64 endTimestamp = 0);
 
     /**
+     * List file paths for records older than the specified timestamp.
+     * @param olderThanTimestamp Select all records with timestamp < this value
+     * @return File paths for matching records
+     */
+    QVector<QString> getFilePathsOlderThan(qint64 olderThanTimestamp);
+
+    /**
      * Delete records older than specified timestamp.
      * @param olderThanTimestamp Delete all records with timestamp < this value
      * @return Number of rows deleted
