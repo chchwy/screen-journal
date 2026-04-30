@@ -4,201 +4,142 @@ A cross-platform (Windows + macOS) screen capture application that records perio
 
 ## What It Does
 
-- **Captures** periodic screenshots (configurable interval, default 30 seconds) and runs in the system tray
-- **Stores** screenshots locally with metadata (timestamp, window title, etc.) organized by date
-- **Plays back** your day with a timeline scrubber interface to review your work
-- **Searches** by window title and time range to find specific moments
+- **Captures** periodic screenshots (configurable interval, default 30 seconds) using GPU-accelerated DXGI on Windows
+- **Records the active window title** with each capture for search and filtering
+- **Stores** screenshots locally as PNG files organized by date, with SQLite metadata
+- **Plays back** your day with a timeline scrubber, speed controls, and keyboard navigation
+- **Searches** by window title to find specific moments
+- **Enforces retention** — old screenshots and database records are automatically deleted past the configured threshold
+- **Runs in the system tray** — minimizing or closing hides to tray; UI is fully torn down to free memory while capture continues in the background
+- **Logs** all activity to a rotating log file
 
 ## Tech Stack
 
-- **Language**: C++ (C++17+)
-- **UI Framework**: Qt 6.x
-- **Build System**: CMake
-- **Database**: SQLite3
+- **Language**: C++17
+- **UI Framework**: Qt 6.5.3 (Core, Gui, Widgets) — layout defined in Qt Designer `.ui` files
+- **Build System**: CMake 3.16+
+- **Database**: SQLite3 (fetched automatically by CMake if not found)
 - **Platform-Specific Capture**:
-  - Windows: DXGI (GPU-accelerated)
-  - macOS: ScreenCaptureKit (or CGDisplayCreateImage fallback)
+  - Windows: DXGI (`IDXGIOutputDuplication`) — GPU-accelerated, primary monitor
+  - macOS: stub (`CGDisplayCreateImage`) — to be completed on macOS
 
 ## Architecture
 
 ```
-TimeSnanperClone/
+screen-journal/
 ├── src/
-│   ├── main.cpp                          # Application entry point
+│   ├── main.cpp                          # Entry point, logger init, app lifecycle
 │   ├── capture/
-│   │   ├── ScreenCapture.h              # Abstract capture interface
+│   │   ├── ScreenCapture.h              # Abstract capture interface + factory
+│   │   ├── CaptureWorker.h/.cpp         # Timer-based background capture (QObject)
 │   │   ├── ScreenCaptureWindows.cpp     # Windows DXGI implementation
-│   │   └── ScreenCaptureMac.cpp         # macOS implementation
+│   │   └── ScreenCaptureMac.cpp         # macOS stub
 │   ├── storage/
-│   │   ├── StorageManager.h             # File system + DB management
-│   │   ├── StorageManager.cpp
-│   │   ├── MetadataDB.h                 # SQLite operations
-│   │   └── MetadataDB.cpp
-│   ├── ui/
-│   │   ├── MainWindow.h                 # Viewer UI (main window)
-│   │   ├── MainWindow.cpp
-│   │   ├── TimelineWidget.h             # Timeline scrubber widget
-│   │   ├── TimelineWidget.cpp
-│   │   ├── TrayIcon.h                   # System tray integration
-│   │   ├── TrayIcon.cpp
-│   │   ├── SettingsDialog.h             # Settings configuration
-│   │   └── SettingsDialog.cpp
-│   ├── capture/
-│   │   ├── CaptureWorker.h              # Background capture thread
-│   │   └── CaptureWorker.cpp
-│   └── config/
-│       ├── Config.h                     # Configuration management
-│       └── Config.cpp
-├── CMakeLists.txt                       # Build configuration
-├── README.md                            # This file
-└── LICENSE                              # License file
+│   │   ├── StorageManager.h/.cpp        # File system + DB orchestration, retention
+│   │   ├── MetadataDB.h/.cpp            # SQLite3 C API wrapper
+│   ├── config/
+│   │   └── Config.h/.cpp               # QSettings-backed INI config
+│   ├── logging/
+│   │   └── AppLogger.h/.cpp            # Qt message handler → rotating log file
+│   ├── platform/
+│   │   └── AutoStart.h/.cpp            # Windows Run registry key management
+│   └── ui/
+│       ├── MainWindow.h/.cpp            # Main viewer window (lifecycle: create/destroy on show/hide)
+│       ├── MainWindow.ui                # Qt Designer layout
+│       ├── TimelineWidget.h/.cpp        # Custom painted timeline scrubber widget
+│       ├── TrayIcon.h/.cpp              # System tray icon and context menu
+├── CMakeLists.txt
+├── README.md
+└── LICENSE
 ```
 
-## Implementation Phases
+## Implementation Status
 
-### Phase 1: Core Capture & Storage (Foundation)
-**Goal:** Basic capture pipeline and local storage working
+### Phase 1 — Core Capture & Storage ✅
+- Abstract `ScreenCapture` interface with Windows DXGI implementation
+- Screenshots saved as PNG files under `captures/YYYY/MM/DD/MM_SS.png`
+- SQLite metadata DB (timestamp, file path, window title, monitor id)
+- System tray icon with context menu
+- Timer-based `CaptureWorker` running on the main event loop
 
-1. Set up Qt project structure with CMake
-2. Implement screenshot capture abstractions:
-   - Abstract `ScreenCapture` interface
-   - Windows DXGI implementation
-   - macOS implementation
-3. Implement storage system:
-   - File system organization by date
-   - SQLite metadata database
-   - Screenshot compression (PNG, ~50-100KB per image)
-4. Create system tray icon with Start/Stop/Quit controls
-5. Implement capture worker thread that runs in background
+### Phase 2 — Playback UI ✅
+- Main viewer window with full-size screenshot preview
+- Custom `TimelineWidget`: visual timeline, scrub by mouse drag, step with arrow keys
+- Play/pause with 1×/5×/10× speed control
+- Date picker with ◀▶ navigation buttons
+- Filter by window title (live search)
+- Keyboard shortcuts: Space = play/pause, ←/→ = step frame
 
-**Verification:**
-- ✅ Captures screenshots every 30 seconds
-- ✅ 8 hours of captures uses <500MB disk
-- ✅ Screenshots are valid, readable images
-- ✅ Metadata queries complete in <100ms
+### Phase 3 — Polish & Configuration ✅
+- Settings dialog: capture interval, retention days, storage path, auto-start, capture enable/disable
+- **Active window title capture** on Windows via `GetForegroundWindow` / `GetWindowTextW`
+- **Auto-start on Windows login** via `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`
+- **File logging** to `%APPDATA%/ScreenJournal/logs/screenjournal.log` with 2 MB rotation
+- **Retention enforcement**: old PNG files and DB rows are both pruned on startup, after each capture, and after settings save
+- Minimize-to-tray and close-to-tray
+- **Memory-efficient tray behavior** (feature branch `feature/option2-recreate-mainwindow`): UI object tree is destroyed on hide and recreated on show; background capture continues uninterrupted
 
-### Phase 2: Playback UI (Viewer)
-**Goal:** Timeline scrubber interface to review captures
-
-1. Build main viewer window with:
-   - Large screenshot preview
-   - Current timestamp and window title display
-2. Implement timeline scrubber:
-   - Shows captures for the day as a visual timeline
-   - Scrub through captures smoothly
-   - Speed controls (1x, 5x, 10x playback)
-3. Add date picker to navigate between days
-4. Implement search/filter by window title and time range
-
-**Verification:**
-- ✅ Smooth playback at multiple speeds
-- ✅ Responsive scrubbing (<100ms seek)
-- ✅ Fast navigation between days
-
-### Phase 3: Polish & Configuration
-**Goal:** Make it production-ready and user-friendly
-
-1. Settings dialog:
-   - Capture frequency (5–120 second intervals)
-   - Storage location configuration
-   - Retention policy (how many days to keep)
-   - Auto-start on system boot
-2. Tray menu: Show/Hide window, Settings, Quit
-3. Minimize-to-tray behavior
-4. Persistent configuration storage
-5. Logging and debugging output
-
-**Verification:**
-- ✅ Settings persist across app restarts
-- ✅ Auto-start works on both platforms
-- ✅ No memory leaks during 24-hour runs
-
-## MVP Scope
-
-✅ **Included:**
-- Screenshot capture at configurable intervals
-- Local filesystem storage with metadata
-- Playback with timeline scrubber
-- Basic search by window title/time
-- System tray integration
-- Settings and configuration
-
-❌ **Not in MVP (Phase 4+):**
-- Cloud synchronization
-- Screenshot encryption
-- Productivity analytics and reports
-- Window-specific capture filtering (capture specific apps only)
-- Mouse cursor recording
-- Multi-monitor optimization
-- Keyboard activity logging
-- Screenshot annotations
+### Phase 4 — Not yet started
+- Multi-monitor capture
+- Productivity analytics
+- App-specific capture filtering
+- macOS window title capture
 
 ## Getting Started
 
 ### Prerequisites
-- Qt 6.x (with Core, GUI, Widgets modules)
+
+- Qt 6.5+ (Core, Gui, Widgets modules)
 - CMake 3.16+
-- SQLite3
-- For Windows: Windows SDK
-- For macOS: Xcode command-line tools
+- Visual Studio 2019/2022 with MSVC (Windows) or Xcode CLI tools (macOS)
+- SQLite3 — fetched automatically by CMake if not present
 
 ### Building
 
 ```bash
-mkdir build
-cd build
+mkdir build && cd build
 cmake ..
-cmake --build .
+cmake --build . --config Release
+```
+
+On Windows, deploy Qt runtime DLLs after the first build:
+
+```bash
+windeployqt build\Release\ScreenJournal.exe
 ```
 
 ### Running
 
 ```bash
-./ScreenJournal  # or ScreenJournal.exe on Windows
+build\Release\ScreenJournal.exe   # Windows
+./build/ScreenJournal             # macOS
 ```
 
-The app will minimize to system tray on startup.
+The app starts capturing immediately and lives in the system tray. Click the tray icon or select **Show** from the context menu to open the viewer.
 
-## Configuration
+## Configuration & Paths
 
-Default configuration stored at:
-- **Windows**: `%APPDATA%/ScreenJournal/config.ini`
-- **macOS**: `~/Library/Application Support/ScreenJournal/config.ini`
-
-Screenshot storage at:
-- **Windows**: `%APPDATA%/ScreenJournal/captures/`
-- **macOS**: `~/Library/Application Support/ScreenJournal/captures/`
+| Item | Windows path |
+|------|-------------|
+| Settings (INI) | `%APPDATA%\ScreenJournal\ScreenJournal.ini` |
+| Screenshots | `%APPDATA%\ScreenJournal\captures\YYYY\MM\DD\` |
+| SQLite DB | `%APPDATA%\ScreenJournal\metadata.db` |
+| Log file | `%APPDATA%\ScreenJournal\logs\screenjournal.log` |
 
 ## Performance Targets
 
-- **CPU Impact**: <2% during capture
-- **Memory Usage**: <100MB resident
-- **Disk Space**: ~50-100KB per screenshot (~1GB per 10,000 screenshots, or ~10 days at 30-sec intervals)
-- **Screenshot Latency**: <500ms capture-to-disk
-- **Playback Seek Time**: <100ms
+| Metric | Target |
+|--------|--------|
+| CPU impact during capture | < 2% |
+| Memory while hidden to tray | Minimal — UI destroyed |
+| Disk per screenshot (PNG) | ~50–100 KB |
+| Screenshot latency (capture → disk) | < 500 ms |
+| Timeline seek | < 100 ms |
 
 ## Platform Support
 
 | Platform | Status | Notes |
 |----------|--------|-------|
-| Windows 10+ | ✅ MVP | DXGI capture |
-| macOS 12+ | ✅ MVP | ScreenCaptureKit |
-| Linux | ❌ Phase 4+ | Not in MVP scope |
+| Windows 10+ | ✅ Complete | DXGI capture, window title, auto-start, logging |
+| macOS 12+ | 🔧 Partial | Capture stub exists; window title and auto-start not yet implemented |
 
-## Future Enhancements
-
-- Multi-monitor support
-- Cloud backup and sync
-- Encryption at rest
-- Productivity analytics
-- Integration with time tracking software
-- Mobile app for viewing captures
-- Advanced search (OCR, image similarity)
-
-## License
-
-[Specify license here - e.g., MIT, GPL, Proprietary]
-
-## Contributing
-
-[Contribution guidelines here, if open-source]
