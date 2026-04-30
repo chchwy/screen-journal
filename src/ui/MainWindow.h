@@ -40,6 +40,16 @@ public:
      */
     void openScreenshotDirectory();
 
+    /**
+     * Hide to tray and release the UI object tree to reclaim memory.
+     */
+    void hideToTray();
+
+    /**
+     * Recreate UI (if needed) and show window from tray.
+     */
+    void showFromTray();
+
 protected:
     void changeEvent(QEvent* event) override;
     void closeEvent(QCloseEvent* event) override;
@@ -59,7 +69,6 @@ private slots:
 
 private:
     std::unique_ptr<TrayIcon> mTrayIcon;
-    std::unique_ptr<TimelineWidget> mTimelineWidget;
     std::unique_ptr<CaptureWorker> mCaptureWorker;
     std::unique_ptr<StorageManager> mStorageManager;
     std::unique_ptr<Config> mConfig;
@@ -72,7 +81,10 @@ private:
     void reloadScreenshots();
     void applySearchFilter(const QString& text);
 
+    void createUi();
+    void destroyUi();
     void connectUISignals();
+    void connectTimelineSignals();
     void connectCaptureSignals();
     void startCapture();
     void stopCapture();

@@ -25,33 +25,17 @@
 
 MainWindow::MainWindow(QWidget* parent)
     : QMainWindow(parent)
-    , ui(new Ui::MainWindow)
+    , ui(nullptr)
     , mIsPlaying(false)
     , mCurrentDate(QDate::currentDate()) {
-    ui->setupUi(this);
-
-    // Speed combo data values (not expressible in .ui files)
-    ui->speedCombo->setItemData(0, 1);
-    ui->speedCombo->setItemData(1, 5);
-    ui->speedCombo->setItemData(2, 10);
-    ui->speedCombo->setCurrentIndex(1);
-
-    // Clamp next-day button to today
-    ui->dateEdit->setMaximumDate(QDate::currentDate());
+    createUi();
 
     mStorageManager = std::make_unique<StorageManager>();
     mConfig = std::make_unique<Config>();
-
-    // Wire up the timeline widget from .ui
-    mTimelineWidget.reset(ui->timelineWidget);
-
-    connectUISignals();
 }
 
 MainWindow::~MainWindow() {
-    // timelineWidget is owned by the ui layout — release our handle before ui deletes it
-    mTimelineWidget.release();
-    delete ui;
+    destroyUi();
 }
 
 bool MainWindow::initialize() {
@@ -92,6 +76,8 @@ bool MainWindow::initialize() {
 // ── signal wiring ────────────────────────────────────────────────────────────
 
 void MainWindow::connectUISignals() {
+    if (!ui) return;
+
     connect(ui->playPauseButton,  &QPushButton::clicked,  this, &MainWindow::onPlayPauseClicked);
     connect(ui->settingsButton,   &QPushButton::clicked,  this, &MainWindow::onSettingsClicked);
     connect(ui->openFolderButton, &QPushButton::clicked,  this, &MainWindow::onOpenFolderClicked);
@@ -109,16 +95,12 @@ void MainWindow::connectUISignals() {
     });
 }
 
-void MainWindow::connectCaptureSignals() {
-    if (mCaptureWorker) {
-        connect(mCaptureWorker.get(), &CaptureWorker::screenshotCaptured,
-                this, &MainWindow::onScreenshotCaptured);
-        connect(mCaptureWorker.get(), &CaptureWorker::captureError,
-                this, &MainWindow::onCaptureError);
-    }
+void MainWindow::connectTimelineSignals() {
+    if (!ui) return;
 
     connect(ui->timelineWidget, &TimelineWidget::currentScreenshotChanged,
             this, [this](const ScreenshotMetadata& metadata) {
+                if (!ui) return;
                 ui->timestampLabel->setText(
                     QDateTime::fromSecsSinceEpoch(metadata.timestamp).toString("hh:mm:ss"));
                 ui->windowTitleLabel->setText(metadata.windowTitle);
@@ -127,14 +109,53 @@ void MainWindow::connectCaptureSignals() {
     connect(ui->timelineWidget, &TimelineWidget::playbackFinished,
             this, [this]() {
                 mIsPlaying = false;
-                ui->playPauseButton->setText("Play");
+                if (ui) {
+                    ui->playPauseButton->setText("Play");
+                }
             });
+}
+
+void MainWindow::connectCaptureSignals() {
+    if (mCaptureWorker) {
+        connect(mCaptureWorker.get(), &CaptureWorker::screenshotCaptured,
+                this, &MainWindow::onScreenshotCaptured);
+        connect(mCaptureWorker.get(), &CaptureWorker::captureError,
+                this, &MainWindow::onCaptureError);
+    }
 }
 
 // ── private helpers ──────────────────────────────────────────────────────────
 
+void MainWindow::createUi() {
+    if (ui) return;
+
+    ui = new Ui::MainWindow();
+    ui->setupUi(this);
+
+    // Speed combo data values (not expressible in .ui files)
+    ui->speedCombo->setItemData(0, 1);
+    ui->speedCombo->setItemData(1, 5);
+    ui->speedCombo->setItemData(2, 10);
+    ui->speedCombo->setCurrentIndex(1);
+
+    ui->dateEdit->setMaximumDate(QDate::currentDate());
+    ui->dateEdit->setDate(mCurrentDate);
+
+    connectUISignals();
+    connectTimelineSignals();
+}
+
+void MainWindow::destroyUi() {
+    if (!ui) return;
+
+    mIsPlaying = false;
+    mAllScreenshots.clear();
+    delete ui;
+    ui = nullptr;
+}
+
 void MainWindow::reloadScreenshots() {
-    if (!mStorageManager) return;
+    if (!mStorageManager || !ui) return;
 
     mAllScreenshots = mStorageManager->getScreenshotsForDate(
         mCurrentDate.year(), mCurrentDate.month(), mCurrentDate.day());
@@ -148,6 +169,8 @@ void MainWindow::reloadScreenshots() {
 }
 
 void MainWindow::applySearchFilter(const QString& text) {
+    if (!ui) return;
+
     if (text.trimmed().isEmpty()) {
         ui->timelineWidget->setScreenshots(mAllScreenshots);
         return;
@@ -168,7 +191,9 @@ void MainWindow::applySearchFilter(const QString& text) {
 void MainWindow::startCapture() {
     if (mCaptureWorker) {
         mCaptureWorker->start();
-        ui->statusLabel->setText("Capturing...");
+        if (ui) {
+            ui->statusLabel->setText("Capturing...");
+        }
         if (mTrayIcon) mTrayIcon->setCapturingStatus(true);
     }
 }
@@ -176,14 +201,36 @@ void MainWindow::startCapture() {
 void MainWindow::stopCapture() {
     if (mCaptureWorker) {
         mCaptureWorker->stop();
-        ui->statusLabel->setText("Paused");
+        if (ui) {
+            ui->statusLabel->setText("Paused");
+        }
         if (mTrayIcon) mTrayIcon->setCapturingStatus(false);
     }
+}
+
+void MainWindow::hideToTray() {
+    destroyUi();
+    hide();
+}
+
+void MainWindow::showFromTray() {
+    if (!ui) {
+        createUi();
+        reloadScreenshots();
+    }
+
+    showNormal();
+    raise();
+    activateWindow();
 }
 
 // ── public actions ───────────────────────────────────────────────────────────
 
 void MainWindow::showSettingsDialog() {
+    if (!ui) {
+        showFromTray();
+    }
+
     if (!mConfig) {
         QMessageBox::warning(this, "Settings", "Configuration not initialized.");
         return;
@@ -277,6 +324,8 @@ void MainWindow::openScreenshotDirectory() {
 // ── slots ────────────────────────────────────────────────────────────────────
 
 void MainWindow::onPlayPauseClicked() {
+    if (!ui) return;
+
     mIsPlaying = !mIsPlaying;
     if (mIsPlaying) {
         ui->playPauseButton->setText("Pause");
@@ -303,12 +352,18 @@ void MainWindow::onDateChanged(const QDate& date) {
 void MainWindow::onSearchChanged(const QString& text) { applySearchFilter(text); }
 
 void MainWindow::onSpeedChanged(int) {
+    if (!ui) return;
+
     if (mIsPlaying)
         ui->timelineWidget->playAtSpeed(ui->speedCombo->currentData().toInt());
 }
 
 void MainWindow::onScreenshotCaptured(qint64 timestamp, const QString&) {
-    mStorageManager->deleteOlderThan(mConfig->getRetentionDays());
+    if (mStorageManager && mConfig) {
+        mStorageManager->deleteOlderThan(mConfig->getRetentionDays());
+    }
+
+    if (!ui || !mStorageManager) return;
 
     QDateTime dt = QDateTime::fromSecsSinceEpoch(timestamp);
     if (mCurrentDate == dt.date()) {
@@ -321,12 +376,19 @@ void MainWindow::onScreenshotCaptured(qint64 timestamp, const QString&) {
 
 void MainWindow::onCaptureError(const QString& msg) {
     qWarning() << "Capture error:" << msg;
-    ui->statusLabel->setText("Error: " + msg);
+    if (ui) {
+        ui->statusLabel->setText("Error: " + msg);
+    }
 }
 
 // ── keyboard shortcuts ───────────────────────────────────────────────────────
 
 void MainWindow::keyPressEvent(QKeyEvent* event) {
+    if (!ui) {
+        QMainWindow::keyPressEvent(event);
+        return;
+    }
+
     switch (event->key()) {
     case Qt::Key_Space:
         onPlayPauseClicked();
@@ -352,11 +414,11 @@ void MainWindow::keyPressEvent(QKeyEvent* event) {
 
 void MainWindow::changeEvent(QEvent* event) {
     if (event->type() == QEvent::WindowStateChange)
-        if (windowState() & Qt::WindowMinimized) { hide(); event->ignore(); return; }
+        if (windowState() & Qt::WindowMinimized) { hideToTray(); event->ignore(); return; }
     QMainWindow::changeEvent(event);
 }
 
 void MainWindow::closeEvent(QCloseEvent* event) {
-    if (mTrayIcon && mTrayIcon->isVisible()) { hide(); event->ignore(); }
+    if (mTrayIcon && mTrayIcon->isVisible()) { hideToTray(); event->ignore(); }
     else event->accept();
 }

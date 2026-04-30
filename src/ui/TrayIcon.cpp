@@ -67,34 +67,28 @@ void TrayIcon::updateIcon() {
 void TrayIcon::onTrayIconActivated(QSystemTrayIcon::ActivationReason reason) {
     if (reason == QSystemTrayIcon::DoubleClick || reason == QSystemTrayIcon::Trigger) {
         if (mMainWindow->isVisible()) {
-            mMainWindow->hide();
+            mMainWindow->hideToTray();
         } else {
-            mMainWindow->showNormal();
-            mMainWindow->raise();
-            mMainWindow->activateWindow();
+            mMainWindow->showFromTray();
         }
     }
 }
 
 void TrayIcon::onShowAction() {
     if (mMainWindow) {
-        mMainWindow->showNormal();
-        mMainWindow->raise();
-        mMainWindow->activateWindow();
+        mMainWindow->showFromTray();
     }
 }
 
 void TrayIcon::onHideAction() {
     if (mMainWindow) {
-        mMainWindow->hide();
+        mMainWindow->hideToTray();
     }
 }
 
 void TrayIcon::onSettingsAction() {
     if (mMainWindow) {
-        mMainWindow->showNormal();
-        mMainWindow->raise();
-        mMainWindow->activateWindow();
+        mMainWindow->showFromTray();
         mMainWindow->showSettingsDialog();
     }
 }
