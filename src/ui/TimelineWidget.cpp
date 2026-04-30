@@ -35,6 +35,12 @@ TimelineWidget::~TimelineWidget() {
     }
 }
 
+void TimelineWidget::setScreenshots(const QVector<ScreenshotMetadata>& screenshots) {
+    mScreenshots = screenshots;
+    mCurrentIndex = 0;
+    updatePreview();
+}
+
 void TimelineWidget::loadScreenshotsForDate(int year, int month, int day) {
     // TODO: Query storage manager for screenshots
     mCurrentIndex = 0;
@@ -56,7 +62,7 @@ ScreenshotMetadata TimelineWidget::getCurrentScreenshot() const {
 }
 
 void TimelineWidget::playAtSpeed(int fps) {
-    if (fps <= 0) {
+    if (fps <= 0 || mScreenshots.isEmpty()) {
         return;
     }
 

@@ -19,6 +19,11 @@ public:
     ~TimelineWidget();
 
     /**
+     * Replace timeline frames with provided screenshot metadata.
+     */
+    void setScreenshots(const QVector<ScreenshotMetadata>& screenshots);
+
+    /**
      * Load screenshots for a specific date.
      * @param year Year (e.g., 2026)
      * @param month Month (1-12)

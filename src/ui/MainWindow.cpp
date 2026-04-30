@@ -60,9 +60,13 @@ bool MainWindow::initialize() {
 
     connectSignals();
 
-    // Load today's screenshots
+    // Load today's screenshots from metadata storage.
     QDateTime now = QDateTime::currentDateTime();
-    mTimelineWidget->loadScreenshotsForDate(now.date().year(), now.date().month(), now.date().day());
+    mTimelineWidget->setScreenshots(
+        mStorageManager->getScreenshotsForDate(
+            now.date().year(),
+            now.date().month(),
+            now.date().day()));
 
     // Start capture
     if (mConfig->getCaptureEnabled()) {
@@ -269,7 +273,12 @@ void MainWindow::openScreenshotDirectory() {
 
 void MainWindow::onScreenshotCaptured(qint64 timestamp, const QString& filePath) {
     qDebug() << "Screenshot captured:" << filePath;
-    Q_UNUSED(timestamp);
+    QDateTime dt = QDateTime::fromSecsSinceEpoch(timestamp);
+    mTimelineWidget->setScreenshots(
+        mStorageManager->getScreenshotsForDate(
+            dt.date().year(),
+            dt.date().month(),
+            dt.date().day()));
     mStatusLabel->setText("Capture saved");
 }
 
