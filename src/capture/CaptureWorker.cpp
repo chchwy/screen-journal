@@ -4,6 +4,35 @@
 #include <QDebug>
 #include <QDateTime>
 
+#ifdef Q_OS_WIN
+#include <windows.h>
+#endif
+
+namespace {
+
+QString detectActiveWindowTitle() {
+#ifdef Q_OS_WIN
+    HWND foregroundWindow = GetForegroundWindow();
+    if (!foregroundWindow) {
+        return QStringLiteral("Unknown Window");
+    }
+
+    wchar_t titleBuffer[512] = {};
+    const int titleLength = GetWindowTextW(foregroundWindow, titleBuffer,
+                                           static_cast<int>(std::size(titleBuffer)));
+    if (titleLength <= 0) {
+        return QStringLiteral("Unknown Window");
+    }
+
+    const QString title = QString::fromWCharArray(titleBuffer, titleLength).trimmed();
+    return title.isEmpty() ? QStringLiteral("Unknown Window") : title;
+#else
+    return QStringLiteral("Unknown Window");
+#endif
+}
+
+} // namespace
+
 CaptureWorker::CaptureWorker(StorageManager* storageManager, int intervalMs)
     : mStorageManager(storageManager)
     , mIntervalMs(intervalMs)
@@ -89,9 +118,7 @@ void CaptureWorker::timerEvent(QTimerEvent* event) {
     // Get current timestamp
     qint64 timestamp = QDateTime::currentMSecsSinceEpoch() / 1000;
 
-    // Get active window title (platform-specific)
-    // TODO: Implement platform-specific window title detection
-    QString windowTitle = "Unknown Window";
+    const QString windowTitle = detectActiveWindowTitle();
 
     // Save to storage
     QString filePath = mStorageManager->saveScreenshot(pixmap, timestamp, windowTitle);
