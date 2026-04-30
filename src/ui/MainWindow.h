@@ -27,12 +27,24 @@ public:
      */
     bool initialize();
 
+    /**
+     * Open the settings dialog.
+     */
+    void showSettingsDialog();
+
+    /**
+     * Open screenshot folder in system file explorer.
+     */
+    void openScreenshotDirectory();
+
 protected:
     void changeEvent(QEvent* event) override;
     void closeEvent(QCloseEvent* event) override;
 
 private slots:
     void onPlayPauseClicked();
+    void onSettingsClicked();
+    void onOpenFolderClicked();
     void onScreenshotCaptured(qint64 timestamp, const QString& filePath);
     void onCaptureError(const QString& errorMessage);
 
@@ -49,6 +61,7 @@ private:
     QLabel* mWindowTitleLabel;
     QPushButton* mPlayPauseButton;
     QPushButton* mSettingsButton;
+    QPushButton* mOpenFolderButton;
 
     bool mIsPlaying;
 

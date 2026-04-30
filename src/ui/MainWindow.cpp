@@ -10,6 +10,18 @@
 #include <QDebug>
 #include <QApplication>
 #include <QFrame>
+#include <QCheckBox>
+#include <QDialog>
+#include <QDialogButtonBox>
+#include <QDir>
+#include <QFileDialog>
+#include <QFormLayout>
+#include <QHBoxLayout>
+#include <QLineEdit>
+#include <QMessageBox>
+#include <QSpinBox>
+#include <QDesktopServices>
+#include <QUrl>
 
 MainWindow::MainWindow(QWidget* parent)
     : QMainWindow(parent)
@@ -18,7 +30,8 @@ MainWindow::MainWindow(QWidget* parent)
     , mTimestampLabel(nullptr)
     , mWindowTitleLabel(nullptr)
     , mPlayPauseButton(nullptr)
-    , mSettingsButton(nullptr) {
+    , mSettingsButton(nullptr)
+    , mOpenFolderButton(nullptr) {
     setWindowTitle("ScreenJournal");
     setMinimumSize(980, 680);
 
@@ -100,14 +113,18 @@ void MainWindow::createUI() {
     QHBoxLayout* buttonLayout = new QHBoxLayout();
     mPlayPauseButton = new QPushButton("Play Timeline", this);
     mSettingsButton = new QPushButton("Settings", this);
+    mOpenFolderButton = new QPushButton("Open Screenshot Folder", this);
     buttonLayout->addWidget(mPlayPauseButton);
     buttonLayout->addWidget(mSettingsButton);
+    buttonLayout->addWidget(mOpenFolderButton);
     buttonLayout->addStretch();
     mainLayout->addLayout(buttonLayout);
 
     setCentralWidget(centralWidget);
 
     connect(mPlayPauseButton, &QPushButton::clicked, this, &MainWindow::onPlayPauseClicked);
+    connect(mSettingsButton, &QPushButton::clicked, this, &MainWindow::onSettingsClicked);
+    connect(mOpenFolderButton, &QPushButton::clicked, this, &MainWindow::onOpenFolderClicked);
 }
 
 void MainWindow::connectSignals() {
@@ -149,6 +166,104 @@ void MainWindow::onPlayPauseClicked() {
     } else {
         mPlayPauseButton->setText("Play Timeline");
         mTimelineWidget->stopPlayback();
+    }
+}
+
+void MainWindow::onSettingsClicked() {
+    showSettingsDialog();
+}
+
+void MainWindow::onOpenFolderClicked() {
+    openScreenshotDirectory();
+}
+
+void MainWindow::showSettingsDialog() {
+    if (!mConfig) {
+        QMessageBox::warning(this, "Settings", "Configuration is not initialized yet.");
+        return;
+    }
+
+    QDialog dialog(this);
+    dialog.setWindowTitle("Settings");
+    dialog.setMinimumWidth(520);
+
+    QVBoxLayout* layout = new QVBoxLayout(&dialog);
+    QFormLayout* formLayout = new QFormLayout();
+
+    QSpinBox* intervalSpin = new QSpinBox(&dialog);
+    intervalSpin->setRange(5, 600);
+    intervalSpin->setValue(std::max(5, mConfig->getCaptureIntervalMs() / 1000));
+    intervalSpin->setSuffix(" sec");
+
+    QSpinBox* retentionSpin = new QSpinBox(&dialog);
+    retentionSpin->setRange(1, 3650);
+    retentionSpin->setValue(mConfig->getRetentionDays());
+    retentionSpin->setSuffix(" days");
+
+    QCheckBox* captureCheck = new QCheckBox("Capture screenshots automatically on startup", &dialog);
+    captureCheck->setChecked(mConfig->getCaptureEnabled());
+
+    QLineEdit* storageEdit = new QLineEdit(mConfig->getStoragePath(), &dialog);
+    QPushButton* browseButton = new QPushButton("Browse", &dialog);
+    QHBoxLayout* storageLayout = new QHBoxLayout();
+    storageLayout->setContentsMargins(0, 0, 0, 0);
+    storageLayout->addWidget(storageEdit);
+    storageLayout->addWidget(browseButton);
+
+    QWidget* storageRow = new QWidget(&dialog);
+    storageRow->setLayout(storageLayout);
+
+    connect(browseButton, &QPushButton::clicked, &dialog, [this, storageEdit]() {
+        QString selected = QFileDialog::getExistingDirectory(
+            this,
+            "Select Storage Folder",
+            storageEdit->text());
+        if (!selected.isEmpty()) {
+            storageEdit->setText(selected);
+        }
+    });
+
+    formLayout->addRow("Capture Interval", intervalSpin);
+    formLayout->addRow("Retention", retentionSpin);
+    formLayout->addRow("Storage Path", storageRow);
+    formLayout->addRow("", captureCheck);
+
+    layout->addLayout(formLayout);
+
+    QDialogButtonBox* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
+    connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+    connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+    layout->addWidget(buttons);
+
+    if (dialog.exec() != QDialog::Accepted) {
+        return;
+    }
+
+    mConfig->setCaptureIntervalMs(intervalSpin->value() * 1000);
+    mConfig->setRetentionDays(retentionSpin->value());
+    mConfig->setCaptureEnabled(captureCheck->isChecked());
+    mConfig->setStoragePath(storageEdit->text());
+    mConfig->sync();
+
+    if (mCaptureWorker) {
+        mCaptureWorker->setInterval(mConfig->getCaptureIntervalMs());
+    }
+
+    mStatusLabel->setText("Settings saved");
+}
+
+void MainWindow::openScreenshotDirectory() {
+    if (!mStorageManager) {
+        QMessageBox::warning(this, "Open Folder", "Storage is not initialized yet.");
+        return;
+    }
+
+    const QString capturesPath = mStorageManager->getStoragePath() + "/captures";
+    QDir().mkpath(capturesPath);
+
+    const bool opened = QDesktopServices::openUrl(QUrl::fromLocalFile(capturesPath));
+    if (!opened) {
+        QMessageBox::warning(this, "Open Folder", "Could not open screenshot folder:\n" + capturesPath);
     }
 }
 

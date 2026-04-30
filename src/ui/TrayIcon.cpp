@@ -12,7 +12,7 @@ TrayIcon::TrayIcon(MainWindow* mainWindow, QObject* parent)
     , mTrayMenu(std::make_unique<QMenu>()) {
     createMenu();
     setContextMenu(mTrayMenu.get());
-    setToolTip("TimeSnapper Clone - Screen Capture");
+    setToolTip("Screen Journal - Click to open");
 
     connect(this, &QSystemTrayIcon::activated, this, &TrayIcon::onTrayIconActivated);
 
@@ -91,8 +91,12 @@ void TrayIcon::onHideAction() {
 }
 
 void TrayIcon::onSettingsAction() {
-    // TODO: Open settings dialog
-    qDebug() << "Settings action triggered";
+    if (mMainWindow) {
+        mMainWindow->showNormal();
+        mMainWindow->raise();
+        mMainWindow->activateWindow();
+        mMainWindow->showSettingsDialog();
+    }
 }
 
 void TrayIcon::onQuitAction() {
