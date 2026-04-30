@@ -36,77 +36,72 @@
     <property name="bottomMargin">
      <number>12</number>
     </property>
-
-    <!-- ── Header row ── -->
     <item>
-     <layout class="QHBoxLayout" name="headerLayout">
+     <layout class="QHBoxLayout" name="headerLayout" stretch="0,0,0,0,0">
       <item>
-       <widget class="QLabel" name="titleLabel">
-        <property name="text">
-         <string>ScreenJournal</string>
-        </property>
-       </widget>
-      </item>
-      <item>
-       <spacer name="headerSpacer">
+       <spacer name="horizontalSpacer">
         <property name="orientation">
-         <enum>Qt::Horizontal</enum>
+         <enum>Qt::Orientation::Horizontal</enum>
         </property>
         <property name="sizeHint" stdset="0">
-         <size><width>40</width><height>20</height></size>
+         <size>
+          <width>40</width>
+          <height>20</height>
+         </size>
         </property>
        </spacer>
       </item>
       <item>
-       <widget class="QLabel" name="datePrefixLabel">
-        <property name="text">
-         <string>Date:</string>
-        </property>
-       </widget>
-      </item>
-      <item>
        <widget class="QPushButton" name="prevDayButton">
-        <property name="text">
-         <string>◀</string>
-        </property>
-        <property name="maximumWidth">
-         <number>34</number>
-        </property>
         <property name="toolTip">
          <string>Previous day</string>
+        </property>
+        <property name="text">
+         <string>◀</string>
         </property>
        </widget>
       </item>
       <item>
        <widget class="QDateEdit" name="dateEdit">
-        <property name="maximumWidth">
-         <number>130</number>
-        </property>
-        <property name="calendarPopup">
-         <bool>true</bool>
+        <property name="minimumSize">
+         <size>
+          <width>120</width>
+          <height>0</height>
+         </size>
         </property>
         <property name="displayFormat">
          <string>yyyy-MM-dd</string>
+        </property>
+        <property name="calendarPopup">
+         <bool>true</bool>
         </property>
        </widget>
       </item>
       <item>
        <widget class="QPushButton" name="nextDayButton">
-        <property name="text">
-         <string>▶</string>
-        </property>
-        <property name="maximumWidth">
-         <number>34</number>
-        </property>
         <property name="toolTip">
          <string>Next day</string>
         </property>
+        <property name="text">
+         <string>▶</string>
+        </property>
        </widget>
+      </item>
+      <item>
+       <spacer name="horizontalSpacer_2">
+        <property name="orientation">
+         <enum>Qt::Orientation::Horizontal</enum>
+        </property>
+        <property name="sizeHint" stdset="0">
+         <size>
+          <width>40</width>
+          <height>20</height>
+         </size>
+        </property>
+       </spacer>
       </item>
      </layout>
     </item>
-
-    <!-- ── Search bar ── -->
     <item>
      <widget class="QLineEdit" name="searchEdit">
       <property name="placeholderText">
@@ -117,10 +112,8 @@
       </property>
      </widget>
     </item>
-
-    <!-- ── Timeline (custom promoted widget) ── -->
     <item>
-     <widget class="TimelineWidget" name="timelineWidget">
+     <widget class="TimelineWidget" name="timelineWidget" native="true">
       <property name="sizePolicy">
        <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
         <horstretch>0</horstretch>
@@ -128,12 +121,10 @@
        </sizepolicy>
       </property>
       <property name="focusPolicy">
-       <enum>Qt::StrongFocus</enum>
+       <enum>Qt::FocusPolicy::StrongFocus</enum>
       </property>
      </widget>
     </item>
-
-    <!-- ── Status / metadata row ── -->
     <item>
      <layout class="QHBoxLayout" name="statusLayout">
       <item>
@@ -145,14 +136,14 @@
       </item>
       <item>
        <widget class="QLabel" name="windowTitleLabel">
-        <property name="text">
-         <string/>
-        </property>
         <property name="sizePolicy">
          <sizepolicy hsizetype="Expanding" vsizetype="Preferred">
           <horstretch>1</horstretch>
           <verstretch>0</verstretch>
          </sizepolicy>
+        </property>
+        <property name="text">
+         <string/>
         </property>
        </widget>
       </item>
@@ -165,17 +156,12 @@
       </item>
      </layout>
     </item>
-
-    <!-- ── Control / button row ── -->
     <item>
      <layout class="QHBoxLayout" name="buttonLayout">
       <item>
        <widget class="QPushButton" name="playPauseButton">
         <property name="text">
          <string>Play</string>
-        </property>
-        <property name="minimumWidth">
-         <number>80</number>
         </property>
        </widget>
       </item>
@@ -188,17 +174,20 @@
       </item>
       <item>
        <widget class="QComboBox" name="speedCombo">
-        <property name="maximumWidth">
-         <number>70</number>
-        </property>
         <item>
-         <property name="text"><string>1x</string></property>
+         <property name="text">
+          <string>1x</string>
+         </property>
         </item>
         <item>
-         <property name="text"><string>5x</string></property>
+         <property name="text">
+          <string>5x</string>
+         </property>
         </item>
         <item>
-         <property name="text"><string>10x</string></property>
+         <property name="text">
+          <string>10x</string>
+         </property>
         </item>
        </widget>
       </item>
@@ -219,10 +208,13 @@
       <item>
        <spacer name="buttonSpacer">
         <property name="orientation">
-         <enum>Qt::Horizontal</enum>
+         <enum>Qt::Orientation::Horizontal</enum>
         </property>
         <property name="sizeHint" stdset="0">
-         <size><width>40</width><height>20</height></size>
+         <size>
+          <width>40</width>
+          <height>20</height>
+         </size>
         </property>
        </spacer>
       </item>
@@ -235,12 +227,9 @@
       </item>
      </layout>
     </item>
-
    </layout>
   </widget>
  </widget>
-
- <!-- Promoted custom widget declaration -->
  <customwidgets>
   <customwidget>
    <class>TimelineWidget</class>
@@ -248,7 +237,6 @@
    <header>ui/TimelineWidget.h</header>
   </customwidget>
  </customwidgets>
-
  <resources/>
  <connections/>
 </ui>
