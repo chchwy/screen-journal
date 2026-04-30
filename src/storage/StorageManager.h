@@ -17,7 +17,7 @@ struct ScreenshotMetadata {
 
 /**
  * Manages screenshot storage on the filesystem and metadata in SQLite database.
- * Organizes screenshots by date: captures/YYYY/MM/DD/HH/MM_SS_timestamp.png
+ * Organizes screenshots by date: captures/YYYY/MM/DD/MM_SS.png
  */
 class StorageManager {
 public:
@@ -98,7 +98,7 @@ private:
     /**
      * Get the date-based directory path for a timestamp.
      * @param timestamp Unix timestamp
-     * @return Subdirectory path (e.g., "2026/04/30/12")
+        * @return Subdirectory path (e.g., "2026/04/30")
      */
     QString getDateSubdirectory(qint64 timestamp);
 

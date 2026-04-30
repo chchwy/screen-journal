@@ -95,7 +95,11 @@ set(SOURCES
     ${PLATFORM_SOURCES}
 )
 
-add_executable(ScreenJournal ${SOURCES})
+if(WIN32)
+    add_executable(ScreenJournal WIN32 ${SOURCES})
+else()
+    add_executable(ScreenJournal ${SOURCES})
+endif()
 
 target_link_libraries(ScreenJournal
     Qt6::Core

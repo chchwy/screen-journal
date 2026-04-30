@@ -6,17 +6,27 @@
 #include <QPixmap>
 #include <QDateTime>
 
+namespace {
+constexpr int kTimelineHeight = 44;
+constexpr int kPreviewMargin = 14;
+}
+
 TimelineWidget::TimelineWidget(QWidget* parent)
     : QWidget(parent)
     , mCurrentIndex(0)
     , mPlaybackTimerId(-1)
     , mPlaybackFps(5) {
-    setMinimumHeight(300);
-    setStyleSheet("background-color: #2b2b2b; color: white;");
+    setMinimumHeight(360);
 
     mPreviewLabel = new QLabel(this);
     mPreviewLabel->setAlignment(Qt::AlignCenter);
-    mPreviewLabel->setGeometry(0, 0, width(), height());
+    mPreviewLabel->setText("No screenshots yet.\nScreenJournal will show captures here.");
+    mPreviewLabel->setStyleSheet("color: #4b5563; font-size: 14px;");
+    mPreviewLabel->setGeometry(
+        kPreviewMargin,
+        kPreviewMargin,
+        width() - (kPreviewMargin * 2),
+        height() - kTimelineHeight - (kPreviewMargin * 2));
 }
 
 TimelineWidget::~TimelineWidget() {
@@ -72,32 +82,44 @@ void TimelineWidget::paintEvent(QPaintEvent* event) {
     QPainter painter(this);
     painter.setRenderHint(QPainter::Antialiasing);
 
-    // Draw timeline scrubber bar at bottom
-    int timelineHeight = 40;
-    int timelineY = height() - timelineHeight;
+    // Draw panel background and timeline track.
+    int timelineY = height() - kTimelineHeight;
+    painter.fillRect(rect(), QColor(246, 248, 252));
+    painter.fillRect(0, timelineY, width(), kTimelineHeight, QColor(229, 233, 240));
 
-    // Background
-    painter.fillRect(0, timelineY, width(), timelineHeight, QColor(60, 60, 60));
-
-    // Draw screenshot markers along timeline
+    // Draw screenshot markers along timeline.
     if (mScreenshots.size() > 0) {
-        int markerWidth = std::max(1, static_cast<int>(width() / mScreenshots.size()));
-        
+        int markerWidth = std::max(2, static_cast<int>(width() / mScreenshots.size()));
+
         for (int i = 0; i < mScreenshots.size(); ++i) {
             int x = (i * width()) / mScreenshots.size();
-            
-            // Highlight current position
+
             if (i == mCurrentIndex) {
-                painter.fillRect(x, timelineY, markerWidth, timelineHeight, QColor(255, 100, 100));
+                painter.fillRect(x, timelineY + 3, markerWidth, kTimelineHeight - 6, QColor(38, 96, 255));
             } else {
-                painter.fillRect(x, timelineY, markerWidth, timelineHeight, QColor(100, 100, 100));
+                painter.fillRect(x, timelineY + 9, markerWidth, kTimelineHeight - 18, QColor(130, 146, 170));
             }
         }
+    } else {
+        painter.setPen(QColor(107, 114, 128));
+        painter.drawText(
+            QRect(0, timelineY, width(), kTimelineHeight),
+            Qt::AlignCenter,
+            "No captures for this day");
     }
 
-    // Draw border
-    painter.setPen(QPen(QColor(150, 150, 150), 1));
-    painter.drawRect(0, timelineY, width(), timelineHeight);
+    painter.setPen(QPen(QColor(194, 203, 216), 1));
+    painter.drawLine(0, timelineY, width(), timelineY);
+}
+
+void TimelineWidget::resizeEvent(QResizeEvent* event) {
+    QWidget::resizeEvent(event);
+
+    mPreviewLabel->setGeometry(
+        kPreviewMargin,
+        kPreviewMargin,
+        width() - (kPreviewMargin * 2),
+        height() - kTimelineHeight - (kPreviewMargin * 2));
 }
 
 void TimelineWidget::mousePressEvent(QMouseEvent* event) {
@@ -105,8 +127,7 @@ void TimelineWidget::mousePressEvent(QMouseEvent* event) {
         return;
     }
 
-    int timelineHeight = 40;
-    int timelineY = height() - timelineHeight;
+    int timelineY = height() - kTimelineHeight;
 
     if (event->y() >= timelineY) {
         int index = pixelToScreenshotIndex(event->x());
@@ -137,15 +158,21 @@ void TimelineWidget::timerEvent(QTimerEvent* event) {
 void TimelineWidget::updatePreview() {
     if (mCurrentIndex >= 0 && mCurrentIndex < mScreenshots.size()) {
         const ScreenshotMetadata& metadata = mScreenshots[mCurrentIndex];
-        
+
         // Load and display pixmap
         QPixmap pixmap(metadata.filePath);
         if (!pixmap.isNull()) {
-            // Scale to fit widget
-            QPixmap scaled = pixmap.scaledToHeight(height() - 50, Qt::SmoothTransformation);
+            QPixmap scaled = pixmap.scaled(
+                mPreviewLabel->size(),
+                Qt::KeepAspectRatio,
+                Qt::SmoothTransformation);
             mPreviewLabel->setPixmap(scaled);
+            mPreviewLabel->setText("");
             emit currentScreenshotChanged(metadata);
         }
+    } else {
+        mPreviewLabel->setPixmap(QPixmap());
+        mPreviewLabel->setText("No screenshots yet.\nScreenJournal will show captures here.");
     }
 
     update(); // Trigger repaint

@@ -9,6 +9,7 @@
 #include <QDateTime>
 #include <QDebug>
 #include <QApplication>
+#include <QFrame>
 
 MainWindow::MainWindow(QWidget* parent)
     : QMainWindow(parent)
@@ -19,8 +20,7 @@ MainWindow::MainWindow(QWidget* parent)
     , mPlayPauseButton(nullptr)
     , mSettingsButton(nullptr) {
     setWindowTitle("ScreenJournal");
-    setWindowIcon(QIcon(":/icons/app.png")); // TODO: Add icon resource
-    setMinimumSize(800, 600);
+    setMinimumSize(980, 680);
 
     mStorageManager = std::make_unique<StorageManager>();
     mConfig = std::make_unique<Config>();
@@ -63,6 +63,19 @@ bool MainWindow::initialize() {
 void MainWindow::createUI() {
     QWidget* centralWidget = new QWidget(this);
     QVBoxLayout* mainLayout = new QVBoxLayout(centralWidget);
+    mainLayout->setContentsMargins(16, 16, 16, 16);
+    mainLayout->setSpacing(12);
+
+    centralWidget->setStyleSheet(
+        "QWidget { background: #f4f6fb; color: #0f172a; font-family: 'Segoe UI'; }"
+        "QPushButton { background: #2659ff; color: white; border: 0; border-radius: 8px; padding: 8px 14px; font-weight: 600; }"
+        "QPushButton:hover { background: #1f4be0; }"
+        "QLabel#MetaLabel { color: #475569; font-size: 12px; }"
+    );
+
+    QLabel* title = new QLabel("ScreenJournal", this);
+    title->setStyleSheet("font-size: 24px; font-weight: 700; color: #111827;");
+    mainLayout->addWidget(title);
 
     // Timeline widget
     mTimelineWidget = std::make_unique<TimelineWidget>(centralWidget);
@@ -73,14 +86,19 @@ void MainWindow::createUI() {
     mStatusLabel = new QLabel("Ready", this);
     mTimestampLabel = new QLabel("", this);
     mWindowTitleLabel = new QLabel("", this);
+    mStatusLabel->setObjectName("MetaLabel");
+    mTimestampLabel->setObjectName("MetaLabel");
+    mWindowTitleLabel->setObjectName("MetaLabel");
     statusLayout->addWidget(mStatusLabel);
+    statusLayout->addSpacing(18);
+    statusLayout->addWidget(mWindowTitleLabel, 1);
     statusLayout->addStretch();
     statusLayout->addWidget(mTimestampLabel);
     mainLayout->addLayout(statusLayout);
 
     // Control buttons
     QHBoxLayout* buttonLayout = new QHBoxLayout();
-    mPlayPauseButton = new QPushButton("Play", this);
+    mPlayPauseButton = new QPushButton("Play Timeline", this);
     mSettingsButton = new QPushButton("Settings", this);
     buttonLayout->addWidget(mPlayPauseButton);
     buttonLayout->addWidget(mSettingsButton);
@@ -96,6 +114,14 @@ void MainWindow::connectSignals() {
     if (mCaptureWorker && mTimelineWidget) {
         connect(mCaptureWorker.get(), &CaptureWorker::screenshotCaptured, this, &MainWindow::onScreenshotCaptured);
         connect(mCaptureWorker.get(), &CaptureWorker::captureError, this, &MainWindow::onCaptureError);
+        connect(
+            mTimelineWidget.get(),
+            &TimelineWidget::currentScreenshotChanged,
+            this,
+            [this](const ScreenshotMetadata& metadata) {
+                mTimestampLabel->setText(QDateTime::fromSecsSinceEpoch(metadata.timestamp).toString("yyyy-MM-dd hh:mm:ss"));
+                mWindowTitleLabel->setText(metadata.windowTitle.isEmpty() ? "Window: Unknown" : "Window: " + metadata.windowTitle);
+            });
     }
 }
 
@@ -118,17 +144,18 @@ void MainWindow::stopCapture() {
 void MainWindow::onPlayPauseClicked() {
     mIsPlaying = !mIsPlaying;
     if (mIsPlaying) {
-        mPlayPauseButton->setText("Pause");
+        mPlayPauseButton->setText("Pause Timeline");
         mTimelineWidget->playAtSpeed(5); // 5 fps
     } else {
-        mPlayPauseButton->setText("Play");
+        mPlayPauseButton->setText("Play Timeline");
         mTimelineWidget->stopPlayback();
     }
 }
 
 void MainWindow::onScreenshotCaptured(qint64 timestamp, const QString& filePath) {
     qDebug() << "Screenshot captured:" << filePath;
-    mStatusLabel->setText("Screenshot captured");
+    Q_UNUSED(timestamp);
+    mStatusLabel->setText("Capture saved");
 }
 
 void MainWindow::onCaptureError(const QString& errorMessage) {

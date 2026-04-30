@@ -151,7 +151,7 @@ void StorageManager::compactDatabase() {
 
 QString StorageManager::getDateSubdirectory(qint64 timestamp) {
     QDateTime dt = QDateTime::fromSecsSinceEpoch(timestamp);
-    return dt.toString("yyyy/MM/dd/hh");
+    return dt.toString("yyyy/MM/dd");
 }
 
 QString StorageManager::generateFilename(qint64 timestamp) {
