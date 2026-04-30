@@ -1,15 +1,13 @@
 #pragma once
 
 #include <QMainWindow>
-#include <QLabel>
-#include <QPushButton>
 #include <QCloseEvent>
-#include <QDateEdit>
-#include <QLineEdit>
-#include <QComboBox>
+#include <QDate>
 #include <QVector>
 #include <memory>
 #include "../storage/StorageManager.h"
+
+namespace Ui { class MainWindow; }
 
 class TrayIcon;
 class TimelineWidget;
@@ -65,17 +63,7 @@ private:
     std::unique_ptr<CaptureWorker> mCaptureWorker;
     std::unique_ptr<StorageManager> mStorageManager;
     std::unique_ptr<Config> mConfig;
-
-    // UI elements
-    QLabel* mStatusLabel;
-    QLabel* mTimestampLabel;
-    QLabel* mWindowTitleLabel;
-    QPushButton* mPlayPauseButton;
-    QPushButton* mSettingsButton;
-    QPushButton* mOpenFolderButton;
-    QDateEdit* mDateEdit;
-    QLineEdit* mSearchEdit;
-    QComboBox* mSpeedCombo;
+    Ui::MainWindow* ui;
 
     bool mIsPlaying;
     QDate mCurrentDate;
@@ -84,8 +72,8 @@ private:
     void reloadScreenshots();
     void applySearchFilter(const QString& text);
 
-    void createUI();
-    void connectSignals();
+    void connectUISignals();
+    void connectCaptureSignals();
     void startCapture();
     void stopCapture();
 };
