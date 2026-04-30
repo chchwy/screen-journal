@@ -1,6 +1,7 @@
 #include <QApplication>
 #include <QDebug>
 #include <iostream>
+#include "logging/AppLogger.h"
 #include "ui/MainWindow.h"
 
 int main(int argc, char* argv[]) {
@@ -15,17 +16,26 @@ int main(int argc, char* argv[]) {
     app.setApplicationVersion("0.1.0");
     app.setApplicationDisplayName("ScreenJournal");
 
+    QString logInitError;
+    if (!AppLogger::initialize(&logInitError)) {
+        std::cerr << "Logging initialization failed: " << logInitError.toStdString() << std::endl;
+    }
+
     qDebug() << "Starting ScreenJournal v0.1.0";
 
     // Create and initialize main window
     MainWindow mainWindow;
     if (!mainWindow.initialize()) {
         qCritical() << "Failed to initialize main window";
+        AppLogger::shutdown();
         return 1;
     }
 
     // Show window
     mainWindow.show();
 
-    return app.exec();
+    const int exitCode = app.exec();
+    qDebug() << "ScreenJournal exiting with code" << exitCode;
+    AppLogger::shutdown();
+    return exitCode;
 }

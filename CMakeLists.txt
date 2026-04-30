@@ -86,6 +86,10 @@ set(SOURCES
     src/storage/MetadataDB.cpp
     src/config/Config.h
     src/config/Config.cpp
+    src/logging/AppLogger.h
+    src/logging/AppLogger.cpp
+    src/platform/AutoStart.h
+    src/platform/AutoStart.cpp
     src/ui/MainWindow.h
     src/ui/MainWindow.cpp
     src/ui/TrayIcon.h

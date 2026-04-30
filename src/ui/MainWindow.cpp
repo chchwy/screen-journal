@@ -4,8 +4,10 @@
 #include "TimelineWidget.h"
 #include "capture/CaptureWorker.h"
 #include "storage/StorageManager.h"
+#include "platform/AutoStart.h"
 #include "config/Config.h"
 #include <QDateTime>
+#include <QCoreApplication>
 #include <QDebug>
 #include <QCheckBox>
 #include <QDialog>
@@ -61,6 +63,11 @@ bool MainWindow::initialize() {
     if (!mStorageManager->initialize(mConfig->getStoragePath())) {
         qWarning() << "Failed to initialize storage";
         return false;
+    }
+
+    QString autoStartError;
+    if (!AutoStart::apply(mConfig->getAutoStartEnabled(), QCoreApplication::applicationFilePath(), &autoStartError)) {
+        qWarning() << "Failed to apply auto-start on startup:" << autoStartError;
     }
 
     mCaptureWorker = std::make_unique<CaptureWorker>(mStorageManager.get(), mConfig->getCaptureIntervalMs());
@@ -197,6 +204,9 @@ void MainWindow::showSettingsDialog() {
     retentionSpin->setValue(mConfig->getRetentionDays());
     retentionSpin->setSuffix(" days");
 
+    QCheckBox* autoStartCheck = new QCheckBox("Start ScreenJournal when I sign in", &dialog);
+    autoStartCheck->setChecked(mConfig->getAutoStartEnabled());
+
     QCheckBox* captureCheck = new QCheckBox("Capture screenshots automatically on startup", &dialog);
     captureCheck->setChecked(mConfig->getCaptureEnabled());
 
@@ -218,6 +228,7 @@ void MainWindow::showSettingsDialog() {
     formLayout->addRow("Capture Interval", intervalSpin);
     formLayout->addRow("Retention",        retentionSpin);
     formLayout->addRow("Storage Path",     storageWidget);
+    formLayout->addRow("",                 autoStartCheck);
     formLayout->addRow("",                 captureCheck);
     layout->addLayout(formLayout);
 
@@ -229,8 +240,17 @@ void MainWindow::showSettingsDialog() {
 
     if (dialog.exec() != QDialog::Accepted) return;
 
+    const bool autoStartEnabled = autoStartCheck->isChecked();
+    QString autoStartError;
+    if (!AutoStart::apply(autoStartEnabled, QCoreApplication::applicationFilePath(), &autoStartError)) {
+        qWarning() << "Failed to update auto-start setting:" << autoStartError;
+        QMessageBox::warning(this, "Settings", "Failed to update auto-start: " + autoStartError);
+        return;
+    }
+
     mConfig->setCaptureIntervalMs(intervalSpin->value() * 1000);
     mConfig->setRetentionDays(retentionSpin->value());
+    mConfig->setAutoStartEnabled(autoStartEnabled);
     mConfig->setCaptureEnabled(captureCheck->isChecked());
     mConfig->setStoragePath(storageEdit->text());
     mConfig->sync();
