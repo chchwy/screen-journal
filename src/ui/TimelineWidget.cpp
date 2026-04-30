@@ -82,6 +82,18 @@ void TimelineWidget::stopPlayback() {
     }
 }
 
+void TimelineWidget::stepForward() {
+    if (mScreenshots.isEmpty()) return;
+    mCurrentIndex = std::min(mCurrentIndex + 1, static_cast<int>(mScreenshots.size()) - 1);
+    updatePreview();
+}
+
+void TimelineWidget::stepBackward() {
+    if (mScreenshots.isEmpty()) return;
+    mCurrentIndex = std::max(mCurrentIndex - 1, 0);
+    updatePreview();
+}
+
 void TimelineWidget::paintEvent(QPaintEvent* event) {
     QWidget::paintEvent(event);
 
@@ -143,7 +155,16 @@ void TimelineWidget::mousePressEvent(QMouseEvent* event) {
 }
 
 void TimelineWidget::mouseMoveEvent(QMouseEvent* event) {
-    // Could implement scrubbing here
+    if (!(event->buttons() & Qt::LeftButton)) return;
+    if (mScreenshots.isEmpty()) return;
+
+    int timelineY = height() - kTimelineHeight;
+    if (event->y() >= timelineY) {
+        int index = pixelToScreenshotIndex(event->x());
+        if (index != mCurrentIndex) {
+            setCurrentPosition(index);
+        }
+    }
 }
 
 void TimelineWidget::timerEvent(QTimerEvent* event) {

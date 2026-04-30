@@ -4,7 +4,12 @@
 #include <QLabel>
 #include <QPushButton>
 #include <QCloseEvent>
+#include <QDateEdit>
+#include <QLineEdit>
+#include <QComboBox>
+#include <QVector>
 #include <memory>
+#include "../storage/StorageManager.h"
 
 class TrayIcon;
 class TimelineWidget;
@@ -41,10 +46,16 @@ protected:
     void changeEvent(QEvent* event) override;
     void closeEvent(QCloseEvent* event) override;
 
+protected:
+    void keyPressEvent(QKeyEvent* event) override;
+
 private slots:
     void onPlayPauseClicked();
     void onSettingsClicked();
     void onOpenFolderClicked();
+    void onDateChanged(const QDate& date);
+    void onSearchChanged(const QString& text);
+    void onSpeedChanged(int index);
     void onScreenshotCaptured(qint64 timestamp, const QString& filePath);
     void onCaptureError(const QString& errorMessage);
 
@@ -62,8 +73,16 @@ private:
     QPushButton* mPlayPauseButton;
     QPushButton* mSettingsButton;
     QPushButton* mOpenFolderButton;
+    QDateEdit* mDateEdit;
+    QLineEdit* mSearchEdit;
+    QComboBox* mSpeedCombo;
 
     bool mIsPlaying;
+    QDate mCurrentDate;
+    QVector<ScreenshotMetadata> mAllScreenshots; // unfiltered list for search
+
+    void reloadScreenshots();
+    void applySearchFilter(const QString& text);
 
     void createUI();
     void connectSignals();

@@ -59,6 +59,12 @@ public:
      */
     void stopPlayback();
 
+    /** Step one frame forward (stops playback). */
+    void stepForward();
+
+    /** Step one frame backward (stops playback). */
+    void stepBackward();
+
 signals:
     /**
      * Emitted when current screenshot changes.
